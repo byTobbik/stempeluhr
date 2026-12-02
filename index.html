@@ -47,8 +47,11 @@ button,.tab{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
 .num,.timer{font-variant-numeric:tabular-nums}
 
 /* Kopf */
-.top{background:var(--band);color:var(--bandink);padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-left,0px)) 14px}
-.top .in{max-width:560px;margin:0 auto;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+/* Fixiert + deckend: iOS 26 färbt die Statusleiste dann mit dieser Farbe statt einen Unschärfe-Verlauf über den Titel zu legen */
+.top{position:fixed;top:0;left:0;right:0;z-index:6;height:calc(env(safe-area-inset-top,0px) + 56px);display:flex;align-items:center;
+  background:var(--band);color:var(--bandink);padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.top .in{flex:1;max-width:560px;margin:0 auto;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+main{padding-top:calc(env(safe-area-inset-top,0px) + 56px)}
 .top h1{margin:0;font-size:22px;line-height:1.2;letter-spacing:-.02em}
 .top .date{color:var(--bandmut);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pad{max-width:560px;margin:0 auto;padding:4px 16px 20px}
@@ -302,7 +305,7 @@ dialog.sheet::backdrop{background:transparent}
 
 <script>
 {
-const VERSION='1.1';
+const VERSION='1.2';
 const KEY='stempeluhr.v1';
 const M=6e4,H=36e5,DAY=864e5,EXIT_MS=350;
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -596,7 +599,7 @@ function renderHome(){if(!$('#hStatus'))buildHome();
       return `<div class="wcol${isT?' today':''}"><div class="wbar${isT?' today':''}" title="${esc(dayLabel(d))}"><i style="height:${Math.min(100,v/scale*100).toFixed(1)}%"></i>${s?`<u style="bottom:${(s/scale*100).toFixed(1)}%"></u>`:''}</div><span class="num">${v?fH(v):(dayLabel(d)?'frei':'–')}</span><b>${WD[i]}</b></div>`}).join('')}</div>`}
 function live(){if(view()!=='stempeln'||document.hidden)return;const t=$('#tNet');if(!t)return;
   const now=Date.now(),k=dkey(now),e=running(),net=dayNets(now)[k]||0,g=sollMs(k);
-  t.textContent=fHMS(net);$('#tSub').textContent=subText(now,k,e);$('#ring').style.strokeDasharray=ringDash(net,g||dailyMs());
+  t.textContent=fHMS(net);$('#tSub').textContent=subText(now,k,e);const ring=$('#ring');ring.style.strokeDasharray=ringDash(net,g||dailyMs());ring.style.opacity=net>0?'1':'0';
   const rd=$('#runDur');if(rd&&e)rd.textContent=fHM(netMs(e,now));
   if(e&&g&&net>=g&&S.goalDay!==k){S.goalDay=k;save();toast(`Tagesziel erreicht – ${fHM(g)} h`)}}
 
