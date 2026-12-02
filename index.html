@@ -47,11 +47,14 @@ button,.tab{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
 .num,.timer{font-variant-numeric:tabular-nums}
 
 /* Kopf */
-/* Fixiert + deckend: iOS 26 färbt die Statusleiste dann mit dieser Farbe statt einen Unschärfe-Verlauf über den Titel zu legen */
-.top{position:fixed;top:0;left:0;right:0;z-index:6;height:calc(env(safe-area-inset-top,0px) + 56px);display:flex;align-items:center;
-  background:var(--band);color:var(--bandink);padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+/* iOS 26+ legt in Home-Screen-Web-Apps einen System-Blur ca. 40pt unter die Statusleiste, abschaltbar ist er nicht.
+   Deshalb hält der Kopf dort zusätzlich --top-clear frei: der Blur liegt dann nur über der einfarbigen Fläche. */
+:root{--top-clear:0px}
+@media (display-mode:standalone) and (orientation:portrait){@supports (-webkit-touch-callout:none){:root{--top-clear:40px}}}
+.top{position:fixed;top:0;left:0;right:0;z-index:6;height:calc(env(safe-area-inset-top,0px) + var(--top-clear) + 56px);display:flex;align-items:center;
+  background:var(--band);color:var(--bandink);padding:calc(env(safe-area-inset-top,0px) + var(--top-clear)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
 .top .in{flex:1;max-width:560px;margin:0 auto;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-main{padding-top:calc(env(safe-area-inset-top,0px) + 56px)}
+main{padding-top:calc(env(safe-area-inset-top,0px) + var(--top-clear) + 56px)}
 .top h1{margin:0;font-size:22px;line-height:1.2;letter-spacing:-.02em}
 .top .date{color:var(--bandmut);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pad{max-width:560px;margin:0 auto;padding:4px 16px 20px}
@@ -214,7 +217,7 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;displa
 #scrim[hidden]{display:none}
 #scrim.on{opacity:1}
 #scrim.swiping{transition:none}
-dialog.sheet{position:fixed;inset:auto 0 0 0;margin:0 auto;padding:0;border:0;width:100%;max-width:560px;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 16px);
+dialog.sheet{position:fixed;inset:auto 0 0 0;margin:0 auto;padding:0;border:0;width:100%;max-width:560px;max-height:calc(100dvh - env(safe-area-inset-top,0px) - var(--top-clear) - 16px);
   border-radius:24px 24px 0 0;background:var(--bg);color:var(--ink);box-shadow:0 -12px 40px rgba(3,22,31,.28);overflow:hidden;
   transform:translateY(0);transition:transform 500ms var(--ease-drawer)}
 dialog.sheet[open]{display:flex;flex-direction:column}
@@ -305,7 +308,7 @@ dialog.sheet::backdrop{background:transparent}
 
 <script>
 {
-const VERSION='1.2';
+const VERSION='1.3';
 const KEY='stempeluhr.v1';
 const M=6e4,H=36e5,DAY=864e5,EXIT_MS=350;
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
