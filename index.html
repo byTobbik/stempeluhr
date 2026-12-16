@@ -87,6 +87,22 @@ main{padding-top:calc(env(safe-area-inset-top,0px) + var(--top-clear) + 56px)}
 .pbtn:active:not(:disabled){transform:scale(.97)}
 .pbtn:disabled{opacity:.35;cursor:default}
 .pbtn.on{background:#ffd36b;border-color:#ffd36b;color:#06222e}
+.quick{min-height:48px;margin-top:6px;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;color:var(--bandmut);font-size:14px}
+.qlink{background:none;border:0;color:var(--bandmut);font-size:15px;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 8px;transition:opacity 150ms ease}
+.qlink:active{opacity:.55;transition:none}
+.mini{min-height:44px;min-width:52px;padding:0 12px;border-radius:99px;border:1px solid rgba(223,241,247,.3);background:transparent;color:var(--bandink);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;
+  transition:transform 160ms var(--ease-out),background-color 150ms ease}
+.mini:active{transform:scale(.95)}
+.chips.sm .chip{min-height:40px;font-size:14px;padding:0 12px;font-variant-numeric:tabular-nums}
+.howto{margin-top:14px}
+.howto summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none}
+.howto summary::-webkit-details-marker{display:none}
+.howto summary::after{content:"›";margin-left:auto;font-size:22px;line-height:1;color:var(--mut);transition:transform 200ms var(--ease-out)}
+.howto[open] summary::after{transform:rotate(90deg)}
+.howto ol{padding-left:20px;margin:6px 0 0;display:grid;gap:12px;font-size:15px}
+.copy{display:flex;gap:8px;align-items:center;margin-top:6px}
+.copy code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--soft);border-radius:8px;padding:9px 10px;font-size:13px}
+.copy .btn{flex:none;min-height:40px;padding:0 12px;font-size:14px}
 
 /* Inhalt */
 h2{font-size:19px;line-height:1.25;margin:26px 0 10px;letter-spacing:-.015em;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
@@ -243,8 +259,8 @@ dialog.sheet::backdrop{background:transparent}
   .pbtn:not(:disabled):not(.on):hover{border-color:rgba(223,241,247,.6)}
 }
 @media (prefers-reduced-motion:reduce){
-  .stamp,.pbtn,.chip,.btn,.days button,.x,.mnav button,#toast button{transition-property:background-color,color,border-color,box-shadow,opacity}
-  .stamp:active,.pbtn:active,.chip:active,.btn:active,.days button:active,.x:active,.mnav button:active,.hold[data-holding]{transform:none}
+  .stamp,.pbtn,.mini,.chip,.btn,.days button,.x,.mnav button,#toast button{transition-property:background-color,color,border-color,box-shadow,opacity}
+  .stamp:active,.pbtn:active,.mini:active,.chip:active,.btn:active,.days button:active,.x:active,.mnav button:active,.hold[data-holding]{transform:none}
   .seg .thumb{transition:none}
   .dial .ring{transition:stroke 200ms ease}
   #toast,#toast[data-hide]{transform:none;transition:opacity 200ms ease}
@@ -283,6 +299,7 @@ dialog.sheet::backdrop{background:transparent}
       <label class="field"><span>Ende</span><input type="time" id="f-end"></label>
     </div>
     <label class="field"><span>Pause in Minuten</span><input type="text" inputmode="numeric" enterkeyhint="done" id="f-pause"></label>
+    <div class="chips sm" id="fPauseChips" style="margin-top:8px"></div>
     <label class="field"><span>Tätigkeit</span><select id="f-tag"></select></label>
     <label class="field"><span>Ort</span><select id="f-place"></select></label>
     <label class="field"><span>Notiz</span><textarea id="f-note" rows="3"></textarea></label>
@@ -294,9 +311,23 @@ dialog.sheet::backdrop{background:transparent}
 <dialog class="sheet" id="dlgJournal"><form id="fJournal">
   <div class="grab"><h3>Ausgestempelt</h3><p class="muted" id="jInfo"></p></div>
   <div class="body">
+    <div class="card hint" id="jNudge" hidden><p id="jNudgeTxt"></p><button type="button" class="link" id="jNudgeBtn" data-act="jpause:30"></button></div>
     <label class="field"><span>Was hast du in dieser Session geschafft?</span><textarea id="j-note" rows="4" placeholder="z. B. Modell aufgesetzt, Paper gelesen, Fragen fürs Betreuer-Meeting notiert"></textarea></label>
+    <div class="field"><span>Schon früher Feierabend gemacht?</span><div class="chips sm" id="jEnd"></div></div>
   </div>
   <div class="btns"><button type="button" class="btn" data-act="jundo">Rückgängig</button><span></span><button type="submit" class="btn primary">Fertig</button></div>
+</form></dialog>
+
+<dialog class="sheet" id="dlgQuick"><form id="fQuick" novalidate>
+  <div class="grab"><h3 id="qTitle"></h3><p class="muted" id="qInfo"></p></div>
+  <div class="body">
+    <div class="field"><span id="qDurLbl"></span><div class="chips sm" id="qDur"></div></div>
+    <label class="field"><span id="qTimeLbl"></span><input type="time" id="q-time"></label>
+    <p class="muted" id="qRange" style="margin:10px 0 0"></p>
+    <div id="qList"></div>
+    <p class="err" id="qErr" role="alert"></p>
+  </div>
+  <div class="btns"><span></span><button type="button" class="btn" data-act="qclose">Abbrechen</button><button type="submit" class="btn primary" id="qOk">Eintragen</button></div>
 </form></dialog>
 
 <dialog class="sheet" id="dlgConfirm"><form id="fConfirm">
@@ -309,7 +340,7 @@ dialog.sheet::backdrop{background:transparent}
 
 <script>
 {
-const VERSION='1.4';
+const VERSION='1.5';
 const KEY='stempeluhr.v1';
 const M=6e4,H=36e5,DAY=864e5,EXIT_MS=350;
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -346,11 +377,11 @@ const fDate=(k,o)=>kdate(k).toLocaleDateString('de-DE',o);
 function isoWeek(k){const d=kdate(k);d.setDate(d.getDate()+3-wd(k));const w1=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-w1)/DAY-3+(w1.getDay()+6)%7)/7)}
 
 /* ---------- Speicher ---------- */
-function defaults(){return{v:1,entries:[],tags:DEFAULT_TAGS.map(t=>({...t})),off:{},tag:'model',place:'office',lastBackup:0,hideInstall:false,goalDay:'',
+function defaults(){return{v:1,entries:[],tags:DEFAULT_TAGS.map(t=>({...t})),off:{},tag:'model',place:'office',lastBackup:0,hideInstall:false,goalDay:'',auto:{on:false,repo:'',issue:1,token:'',since:'',seen:[],last:0,err:''},
   settings:{weekly:40,days:[1,1,1,1,1,0,0],start:'2026-12-01',end:'2027-06-01',holidays:true,arbzg:true}}}
 const validEntry=e=>e&&typeof e.id==='string'&&Number.isFinite(e.start)&&(e.end==null||Number.isFinite(e.end));
 function normalize(d){const b=defaults();d=d&&typeof d==='object'?d:{};
-  return{...b,...d,settings:{...b.settings,...(d.settings||{})},
+  return{...b,...d,settings:{...b.settings,...(d.settings||{})},auto:{...b.auto,...(d.auto||{})},
     tags:Array.isArray(d.tags)&&d.tags.length?d.tags.filter(t=>t&&t.id&&t.name):b.tags,
     entries:Array.isArray(d.entries)?d.entries.filter(validEntry).map(e=>({breaks:[],note:'',...e})):[],
     off:d.off&&typeof d.off==='object'?d.off:{}}}
@@ -416,7 +447,7 @@ function toastEnd(e){if(!ts||e.pointerId!==ts.id)return;const t=ts;ts=null;delet
   if(t.drag){const v=t.dy/Math.max(16,e.timeStamp-t.t0);T.style.transform='';if(e.type==='pointerup'&&(t.dy>28||(t.dy>8&&v>.11))){hideToast();return}}
   resumeToast()}
 T.addEventListener('pointerup',toastEnd);T.addEventListener('pointercancel',toastEnd);
-function undo(){if(!undoSnap)return;S=normalize(JSON.parse(undoSnap));undoSnap=null;journalId=null;save();$$('dialog.sheet').forEach(d=>closeSheet(d));render();toast('Rückgängig gemacht')}
+function undo(){if(!undoSnap)return;const keepAuto=S.auto;S=normalize(JSON.parse(undoSnap));S.auto=keepAuto;undoSnap=null;journalId=null;save();$$('dialog.sheet').forEach(d=>closeSheet(d));render();toast('Rückgängig gemacht')}
 
 /* ---------- Bottom-Sheets ---------- */
 const scrim=$('#scrim');
@@ -457,9 +488,19 @@ function confirmDlg(title,text,yes){$('#cTitle').textContent=title;$('#cText').t
 $('#dlgConfirm').addEventListener('close',()=>{if(confirmRes){confirmRes(false);confirmRes=null}});
 $('#fConfirm').addEventListener('submit',ev=>{ev.preventDefault();const r=confirmRes;confirmRes=null;closeSheet($('#dlgConfirm'));r&&r(true)});
 
-function openJournal(e){journalId=e.id;const now=Date.now(),today=dayNets(now)[dkey(e.start)]||0;
+function missingPause(k,now){if(!S.settings.arbzg)return 0;const list=S.entries.filter(x=>dkey(x.start)===k);if(!list.length)return 0;
+  const net=list.reduce((a,x)=>a+netMs(x,now),0),first=Math.min(...list.map(x=>x.start)),last=Math.max(...list.map(x=>x.end??now)),brk=(last-first)-net;
+  const need=net>9*H?45*M:net>6*H?30*M:0;return need>brk?Math.ceil((need-brk)/(5*M))*5:0}
+function journalInfo(){const e=S.entries.find(x=>x.id===journalId);if(!e)return;const now=Date.now(),k=dkey(e.start),today=dayNets(now)[k]||0;
   $('#jInfo').textContent=`${hm(e.start)}–${hm(e.end)} · ${tagOf(e.tag).name} · Session ${fHM(netMs(e,now))} h · heute ${fHM(today)} h`;
-  $('#j-note').value=e.note||'';openSheet($('#dlgJournal'))}
+  const miss=missingPause(k,now);$('#jNudge').hidden=!miss;
+  if(miss){$('#jNudgeTxt').textContent=`Heute fehlen laut Arbeitszeitgesetz noch ${miss} min Pause. Pause vergessen?`;$('#jNudgeBtn').textContent=`${miss} min Pause abziehen`;$('#jNudgeBtn').dataset.act='jpause:'+miss}}
+function openJournal(e){journalId=e.id;$('#jEnd').innerHTML=[5,15,30,60].map(m=>`<button type="button" class="chip" data-act="jend:${m}">−${m} min</button>`).join('');
+  journalInfo();$('#j-note').value=e.note||'';openSheet($('#dlgJournal'))}
+function journalEnd(m){const e=S.entries.find(x=>x.id===journalId);if(!e)return;const lastB=Math.max(0,...(e.breaks||[]).filter(b=>b.e!=null).map(b=>b.e));
+  const ne=e.end-m*M;if(ne<=Math.max(e.start,lastB)+M){toast('Früher geht nicht');return}
+  e.end=ne;e.pauseMs=Math.min(e.pauseMs||0,e.end-e.start-M);save();journalInfo();render()}
+function journalPause(m){const e=S.entries.find(x=>x.id===journalId);if(!e)return;e.pauseMs=Math.min((e.pauseMs||0)+m*M,e.end-e.start-M);save();journalInfo();render()}
 function saveJournal(){const e=journalId&&S.entries.find(x=>x.id===journalId);journalId=null;if(e){e.note=$('#j-note').value.trim();save();render()}return!!e}
 $('#fJournal').addEventListener('submit',ev=>{ev.preventDefault();saveJournal();closeSheet($('#dlgJournal'));toast('Ausgestempelt – gespeichert',true)});
 $('#dlgJournal').addEventListener('close',saveJournal);
@@ -469,11 +510,12 @@ function openEdit(id){const now=Date.now(),e=id?S.entries.find(x=>x.id===id):nul
   $('#eInfo').textContent=isRun?'Läuft noch. Lass „Ende“ leer, damit die Session weiterläuft.':(e?'':'Für vergessene Stempel, z. B. ein Meeting außer Haus.');
   $('#f-date').value=dkey(e?e.start:now);$('#f-start').value=e?hm(e.start):'09:00';$('#f-end').value=e&&e.end?hm(e.end):(e?'':'12:00');
   $('#f-pause').value=e?Math.round(pauseMs(e,now)/M):0;$('#f-pause').disabled=!!isRun;
+  $('#fPauseChips').innerHTML=[0,15,30,45,60].map(m=>`<button type="button" class="chip" data-act="fpause:${m}">${m} min</button>`).join('');$('#fPauseChips').hidden=!!isRun;
   $('#f-tag').innerHTML=S.tags.filter(t=>!t.archived||(e&&t.id===e.tag)).map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
   $('#f-tag').value=e?e.tag:S.tag;
   $('#f-place').innerHTML=PLACES.map(p=>`<option value="${p[0]}">${p[1]}</option>`).join('');$('#f-place').value=e?e.place:S.place;
   $('#f-note').value=e?e.note||'':'';$('#eErr').textContent='';$('#eDel').hidden=!e;openSheet($('#dlgEdit'))}
-$('#f-end').addEventListener('input',()=>{const e=editId&&S.entries.find(x=>x.id===editId);if(e&&e.end==null)$('#f-pause').disabled=!$('#f-end').value});
+$('#f-end').addEventListener('input',()=>{const e=editId&&S.entries.find(x=>x.id===editId);if(e&&e.end==null){$('#f-pause').disabled=!$('#f-end').value;$('#fPauseChips').hidden=!$('#f-end').value}});
 function editErr(m){$('#eErr').textContent=m;return false}
 $('#fEdit').addEventListener('submit',ev=>{ev.preventDefault();const now=Date.now(),v=k=>$('#f-'+k).value;
   const cur=editId?S.entries.find(x=>x.id===editId):null,isRun=cur&&cur.end==null;
@@ -493,6 +535,85 @@ $('#fEdit').addEventListener('submit',ev=>{ev.preventDefault();const now=Date.no
   if(!cur)S.entries.push(t);
   save();closeSheet($('#dlgEdit'));render();toast(cur?'Gespeichert':'Nachgetragen',true)});
 function delEntry(){const i=S.entries.findIndex(x=>x.id===editId);if(i<0)return;snap();S.entries.splice(i,1);save();closeSheet($('#dlgEdit'));render();toast('Eintrag gelöscht',true)}
+
+/* ---------- Schnell-Korrekturen ---------- */
+let qMode='pause',qDur=30;
+const roundDown5=t=>{const d=new Date(t);d.setSeconds(0,0);d.setMinutes(d.getMinutes()-d.getMinutes()%5);return d.getTime()};
+function qRange(){const now=Date.now(),v=$('#q-time').value;if(!v)return null;const t=toTs(dkey(now),v);return qMode==='pause'?{s:t-qDur*M,e:t}:{s:t}}
+function openQuick(mode,dur){const now=Date.now(),e=running();if(mode==='pause'&&!e)return;qMode=mode;
+  qDur=dur?Math.min(120,Math.max(5,+dur)):(mode==='pause'?30:15);
+  const P=mode==='pause';
+  $('#qTitle').textContent=P?'Pause nachtragen':'Früher angefangen?';
+  $('#qInfo').textContent=P?'Für eine Pause, die du nicht gestempelt hast.':'Stempelt dich mit einer früheren Startzeit ein.';
+  $('#qDurLbl').textContent=P?'Wie lange?':'Angefangen vor';
+  $('#qTimeLbl').textContent=P?'Pause endete um':'Arbeitsbeginn';
+  const opts=P?[15,30,45,60]:[5,15,30,60];if(P&&!opts.includes(qDur)){opts.push(qDur);opts.sort((a,b)=>a-b)}
+  $('#qDur').innerHTML=opts.map(m=>`<button type="button" class="chip" data-act="qdur:${m}" data-m="${m}">${m} min</button>`).join('');
+  $('#q-time').value=hm(P?roundDown5(now):now-qDur*M);
+  $('#qOk').textContent=P?'Eintragen':'Einstempeln';$('#qErr').textContent='';updQuick();openSheet($('#dlgQuick'))}
+function updQuick(){const r=qRange(),e=running(),now=Date.now();
+  $$('#qDur .chip').forEach(c=>c.classList.toggle('on',+c.dataset.m===qDur));
+  if(qMode==='pause'){$('#qRange').textContent=r?`Pause ${hm(r.s)}–${hm(r.e)} (${qDur} min) wird von der laufenden Session abgezogen.`:'';
+    const bs=e?(e.breaks||[]).map((b,i)=>({...b,i})).filter(b=>b.e!=null):[];
+    $('#qList').innerHTML=bs.length?`<div class="field"><span>Schon erfasst</span>${bs.map(b=>`<div class="offrow"><span class="num">${hm(b.s)}–${hm(b.e)} · ${Math.round((b.e-b.s)/M)} min</span><button type="button" class="x" data-act="qdel:${b.i}" aria-label="Pause löschen">×</button></div>`).join('')}</div>`:''}
+  else{$('#qRange').textContent=r&&r.s<=now?`Du bist dann seit ${hm(r.s)} eingestempelt – ${fHM(now-r.s)} h bis jetzt.`:'';$('#qList').innerHTML=''}}
+$('#q-time').addEventListener('input',()=>{if(qMode==='start')qDur=-1;updQuick()});
+$('#fQuick').addEventListener('submit',ev=>{ev.preventDefault();const now=Date.now(),r=qRange(),err=m=>{$('#qErr').textContent=m};
+  if(!r)return err('Bitte eine Uhrzeit angeben.');
+  if(qMode==='pause'){const e=running();if(!e)return err('Es läuft keine Session.');
+    if(r.e>now+M)return err('Das Ende liegt in der Zukunft.');
+    if(r.s<e.start)return err(`Die Session läuft erst seit ${hm(e.start)}.`);
+    const o=(e.breaks||[]).find(b=>r.s<(b.e??now)&&r.e>b.s);if(o)return err(`Überschneidet sich mit der Pause ${hm(o.s)}–${o.e?hm(o.e):'jetzt'}.`);
+    snap();e.breaks.push({s:r.s,e:Math.min(r.e,now)});e.breaks.sort((a,b)=>a.s-b.s);save();closeSheet($('#dlgQuick'));render();toast(`Pause ${hm(r.s)}–${hm(r.e)} nachgetragen`,true)}
+  else{if(running())return err('Du bist schon eingestempelt.');
+    if(r.s>now)return err('Der Beginn liegt in der Zukunft.');
+    if(now-r.s>16*H)return err('Das ist zu lange her – nutz dafür „Nachtragen“ im Verlauf.');
+    const o=S.entries.find(x=>x.end!=null&&x.end>r.s);if(o)return err(`Überschneidet sich mit ${hm(o.start)}–${hm(o.end)}. Beginn frühestens ${hm(o.end)}.`);
+    snap();S.entries.push({id:uid(),start:r.s,end:null,breaks:[],tag:S.tag,place:S.place,note:''});save();askPersist();closeSheet($('#dlgQuick'));render();toast('Eingestempelt ab '+hm(r.s),true)}});
+function delBreak(i){const e=running();if(!e||!e.breaks[i])return;snap();e.breaks.splice(i,1);save();updQuick();render();toast('Pause gelöscht',true)}
+function shiftBreak(m){const e=running(),b=openBreak(e);if(!b)return;
+  const prev=Math.max(e.start,...e.breaks.filter(x=>x!==b&&x.e!=null&&x.e<=b.s).map(x=>x.e));const ns=Math.max(prev,b.s-m*M);
+  if(ns>=b.s){toast('Früher geht nicht');return}snap();b.s=ns;save();render();toast('Pause läuft seit '+hm(ns),true)}
+function addPauseLast(m){const k=dkey(Date.now()),e=S.entries.filter(x=>x.end!=null&&dkey(x.start)===k).sort((a,b)=>b.end-a.end)[0];if(!e)return;
+  snap();e.pauseMs=Math.min((e.pauseMs||0)+m*M,e.end-e.start-M);save();render();toast(`${m} min Pause abgezogen (${hm(e.start)}–${hm(e.end)})`,true)}
+
+/* ---------- Automatisch stempeln (Kurzbefehl → GitHub-Issue → App) ---------- */
+let syncing=false,lastSyncTry=0;
+const ghUrl=a=>`https://api.github.com/repos/${a.repo}/issues/${a.issue}`;
+const ghHead=a=>({Authorization:'Bearer '+a.token,Accept:'application/vnd.github+json'});
+function parseCmd(body){const s=String(body||'').trim().toLowerCase();if(/^(ein|in|start|kommen)\b/.test(s))return'in';if(/^(aus|out|stop|gehen)\b/.test(s))return'out';return null}
+function applyAuto(k,t){const now=Date.now(),run=running();if(!(t<=now+5*M))return null;
+  if(k==='in'){
+    if(run){if(t<run.start&&dkey(t)===dkey(run.start)&&run.start-t<4*H&&!S.entries.some(x=>x!==run&&x.end!=null&&x.end>t)){run.start=t;return'Start automatisch auf '+hm(t)+' vorverlegt'}return null}
+    if(S.entries.some(x=>x.end!=null&&x.start<=t&&t<x.end))return null;
+    const last=S.entries.filter(x=>x.end!=null&&x.end<=t).sort((a,b)=>b.end-a.end)[0];
+    if(last&&last.auto&&t-last.end<15*M&&dkey(last.start)===dkey(t)){
+      const done=(last.breaks||[]).filter(b=>b.e!=null),sum=done.reduce((a,b)=>a+(b.e-b.s),0);
+      last.breaks=[...(Math.abs(sum-(last.pauseMs||0))<M?done:((last.pauseMs||0)?[{s:last.start,e:last.start+last.pauseMs}]:[])),{s:last.end,e:t}];
+      last.end=null;delete last.pauseMs;return'Automatisch weiter ab '+hm(t)+' – die Lücke zählt als Pause'}
+    S.entries.push({id:uid(),start:t,end:null,breaks:[],tag:S.tag,place:'office',note:'',auto:true});return'Automatisch eingestempelt um '+hm(t)}
+  if(k==='out'&&run&&t>run.start){closeEntry(run,t);run.auto=true;return'Automatisch ausgestempelt um '+hm(t)}
+  return null}
+async function syncAuto(manual){const a=S.auto;if(!a.on||!a.repo||!a.token||syncing)return;if(!manual&&Date.now()-lastSyncTry<20000)return;
+  syncing=true;lastSyncTry=Date.now();
+  try{const since=a.since||new Date(Date.now()-2*DAY).toISOString();
+    const res=await fetch(`${ghUrl(a)}/comments?since=${encodeURIComponent(since)}&per_page=100`,{headers:ghHead(a),cache:'no-store'});
+    if(!res.ok)throw new Error(res.status===401?'Token ungültig oder abgelaufen':res.status===404?'Repo oder Issue nicht gefunden – oder der Token hat keinen Zugriff':'GitHub antwortet mit Fehler '+res.status);
+    const list=await res.json(),seen=new Set(a.seen||[]);
+    const evs=list.filter(c=>!seen.has(c.id)).map(c=>({id:c.id,t:Date.parse(c.created_at),k:parseCmd(c.body)})).sort((x,y)=>x.t-y.t);
+    const msgs=[];if(evs.some(x=>x.k))snap();
+    const later=Date.now()+5*M;
+    for(const ev of evs){if(ev.t>later)continue;seen.add(ev.id);if(ev.k){const m=applyAuto(ev.k,ev.t);if(m)msgs.push(m)}}
+    for(const c of list)if(seen.has(c.id)&&c.updated_at>(a.since||''))a.since=c.updated_at;
+    a.seen=[...seen].slice(-300);a.last=Date.now();a.err='';save();autoStatus();
+    if(msgs.length){render();toast(msgs.length===1?msgs[0]:`${msgs.length} automatische Stempel übernommen`,true)}else if(manual)toast('Abgeglichen – nichts Neues')}
+  catch(err){a.err=err&&err.message&&!/fetch|network|load failed/i.test(err.message)?err.message:'Keine Verbindung zu GitHub';save();autoStatus();if(manual)toast(a.err);if(view()==='stempeln')render()}
+  finally{syncing=false}}
+async function testAuto(){const a=S.auto;if(!a.repo||!a.token){toast('Bitte Repo und Token eintragen');return}
+  try{const r=await fetch(ghUrl(a),{headers:ghHead(a),cache:'no-store'});if(!r.ok)throw new Error(r.status===401?'Token ungültig':r.status===404?'Repo/Issue nicht gefunden oder kein Zugriff':'Fehler '+r.status);
+    const j=await r.json();a.err='';save();autoStatus();toast(`Verbunden mit „${j.title}“`)}catch(e){a.err=e.message&&!/fetch|network|load failed/i.test(e.message)?e.message:'Keine Verbindung zu GitHub';save();autoStatus();toast(a.err)}}
+function autoStatus(){const el=$('#autoStatus');if(!el)return;const a=S.auto;el.textContent=a.err?`Fehler: ${a.err}`:a.last?`Zuletzt abgeglichen: heute ${hm(a.last)}`:'Noch nicht abgeglichen'}
+function copyText(v){try{navigator.clipboard.writeText(v).then(()=>toast('Kopiert'),()=>toast('Kopieren nicht möglich'))}catch(e){toast('Kopieren nicht möglich')}}
 
 /* ---------- Halten zum Löschen ---------- */
 let hold=null;
@@ -514,7 +635,7 @@ function csv(){const now=Date.now(),q=c=>{c=String(c);return/[;"\n\r]/.test(c)?'
   for(const e of [...S.entries].sort((a,b)=>a.start-b.start)){const k=dkey(e.start);
     rows.push([fDate(k),WD[wd(k)],hm(e.start),e.end?hm(e.end):'läuft',Math.round(pauseMs(e,now)/M),(netMs(e,now)/H).toFixed(2).replace('.',','),fHM(netMs(e,now)),tagOf(e.tag).name,placeName(e.place),e.note||''])}
   return '﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n')}
-async function backup(){const ok=await deliver(`stempeluhr-backup-${dkey(Date.now())}.json`,'application/json',JSON.stringify({...S,exportedAt:new Date().toISOString(),app:'stempeluhr',version:VERSION},null,1));
+async function backup(){const ok=await deliver(`stempeluhr-backup-${dkey(Date.now())}.json`,'application/json',JSON.stringify({...S,auto:{...S.auto,token:''},exportedAt:new Date().toISOString(),app:'stempeluhr',version:VERSION},null,1));
   if(ok){S.lastBackup=Date.now();save();render();toast('Backup erstellt')}}
 async function importFile(file){let d;try{d=normalize(JSON.parse(await file.text()))}catch(e){toast('Datei ist kein gültiges Backup');return}
   if(!d.entries.length){toast('Im Backup sind keine Einträge');return}
@@ -543,7 +664,7 @@ function subText(now,k,e){const g=sollMs(k);
   if(e){const b=openBreak(e);return b?`Pause läuft seit ${fHM(now-b.s)} h · Session ${fHM(netMs(e,now))} h`:`Session ${fHM(netMs(e,now))} h · Pause ${fHM(pauseMs(e,now))} h`+(g?` · Ziel ${fHM(g)} h`:'')}
   return g?`heute netto · Ziel ${fHM(g)} h`:`heute netto · ${dayLabel(k)||'kein Arbeitstag'}`}
 const rowHtml=(e,now)=>{const t=tagOf(e.tag),live=e.end==null;
-  return `<li><button class="row${live?' live':''}" data-act="edit:${esc(e.id)}"><span class="t num">${hm(e.start)}–${live?'jetzt':hm(e.end)}</span><span class="tag"><span class="dot" style="background:${esc(t.color)}"></span><span>${esc(t.name)}${e.place==='home'?' · Homeoffice':''}</span></span><span class="d num"${live?' id="runDur"':''}>${fHM(netMs(e,now))}</span>${e.note?`<span class="note">${esc(e.note)}</span>`:''}</button></li>`};
+  return `<li><button class="row${live?' live':''}" data-act="edit:${esc(e.id)}"><span class="t num">${hm(e.start)}–${live?'jetzt':hm(e.end)}</span><span class="tag"><span class="dot" style="background:${esc(t.color)}"></span><span>${esc(t.name)}${e.place==='home'?' · Homeoffice':''}${e.auto?' · automatisch':''}</span></span><span class="d num"${live?' id="runDur"':''}>${fHM(netMs(e,now))}</span>${e.note?`<span class="note">${esc(e.note)}</span>`:''}</button></li>`};
 function agoText(t){const d=Math.floor((Date.now()-t)/DAY);return d<1?'heute':d===1?'gestern':d<7?`vor ${d} Tagen`:`am ${fDate(dkey(t),{day:'numeric',month:'short'})}`}
 
 function hints(now,k,nets){const out=[],e=running();
@@ -553,7 +674,10 @@ function hints(now,k,nets){const out=[],e=running();
     let msg='';if(net>10*H)msg='Mehr als 10 Stunden heute – das ist laut Arbeitszeitgesetz die Obergrenze.';
     else if(net>9*H&&brk<45*M)msg=`Über 9 Stunden, aber erst ${Math.round(brk/M)} min Pause. Fällig wären 45 min.`;
     else if(net>6*H&&brk<30*M)msg=`Über 6 Stunden, aber erst ${Math.round(brk/M)} min Pause. Fällig wären 30 min.`;
-    if(msg)out.push(`<div class="card hint"><p>${msg}</p></div>`)}}
+    const miss=missingPause(k,now);
+    const act=!miss?'':e?`<button class="link" data-act="quick:pause:${miss}">Pause nachtragen</button>`:`<button class="link" data-act="addpause:${miss}">${miss} min Pause abziehen</button>`;
+    if(msg)out.push(`<div class="card hint"><p>${msg}</p>${act}</div>`)}}
+  if(S.auto.on&&S.auto.err)out.push(`<div class="card hint"><p><b>Automatisch stempeln:</b> ${esc(S.auto.err)}</p><button class="link" data-act="goopts">Zu den Optionen</button></div>`);
   if(!standalone()&&!S.hideInstall)out.push(`<div class="card hint info"><p><b>Als App installieren:</b> In Safari auf <b>Teilen</b> tippen, dann <b>„Zum Home-Bildschirm“</b>. Danach nur noch über das Icon stempeln – Safari-Tab und App haben getrennte Speicher.</p><button class="link" data-act="hideinstall">Verstanden</button></div>`);
   const first=S.entries.length?Math.min(...S.entries.map(x=>x.start)):now;
   if(now-first>3*DAY&&now-S.lastBackup>7*DAY)
@@ -569,6 +693,7 @@ function buildHome(){$('#v-stempeln').innerHTML=`
     <div class="dial" id="dial"><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="track" cx="100" cy="100" r="92"/><circle class="ring" id="ring" cx="100" cy="100" r="92" style="stroke-dasharray:0 ${RING.toFixed(1)}"/></svg>
       <button class="stamp" id="stampBtn" data-act="stamp"><span class="lab" id="stampLab"></span></button></div>
     <button class="pbtn" id="pauseBtn" data-act="pause"><span id="pauseLab"></span></button>
+    <div class="quick" id="hQuick"></div>
   </section>
   <section class="pad">
     <div id="hHints"></div>
@@ -587,6 +712,9 @@ function renderHome(){if(!$('#hStatus'))buildHome();
   const sb=$('#stampBtn');sb.classList.toggle('run',!!e&&!b);sb.classList.toggle('brk',!!b);
   swap($('#stampLab'),e?'out':'in',e?'<b>Ausstempeln</b><small>Session beenden</small>':'<b>Einstempeln</b><small>Tippen zum Starten</small>');
   const pb=$('#pauseBtn');pb.disabled=!e;pb.classList.toggle('on',!!b);swap($('#pauseLab'),b?'end':'start',b?'Pause beenden':'Pause starten');
+  const q=$('#hQuick'),qk=b?'brk':e?'run':'idle';if(q.dataset.k!==qk){q.dataset.k=qk;
+    q.innerHTML=b?`<span>Begann früher:</span>${[5,10,15,30].map(m=>`<button class="mini" data-act="bshift:${m}" aria-label="Pause ${m} Minuten früher beginnen lassen">−${m}</button>`).join('')}`
+      :e?`<button class="qlink" data-act="quick:pause">Pause vergessen? Nachtragen</button>`:`<button class="qlink" data-act="quick:start">Früher angefangen?</button>`}
   live();
   $('#hHints').innerHTML=hints(now,k,nets);
   $('#tagLbl').textContent='Tätigkeit'+(e?' – Wechsel startet eine neue Session':'');
@@ -656,13 +784,34 @@ function renderStats(){const now=Date.now(),k=dkey(now),nets=dayNets(now),s=S.se
   </section>`}
 
 /* ---------- Optionen ---------- */
+function autoHtml(){const a=S.auto;
+  const top=`<label class="sw"><span>Stempel aus Kurzbefehlen übernehmen<small>z. B. beim Ankommen am Arbeitsplatz oder wenn dein Fokus „Arbeiten“ angeht</small></span><input type="checkbox" data-auto="on"${a.on?' checked':''}></label>`;
+  if(!a.on)return top;
+  const url=a.repo?`${ghUrl(a)}/comments`:'(erst Repo eintragen)';
+  const st=a.err?`Fehler: ${esc(a.err)}`:a.last?`Zuletzt abgeglichen: ${dkey(a.last)===dkey(Date.now())?'heute '+hm(a.last):fDate(dkey(a.last),{day:'numeric',month:'short'})+' '+hm(a.last)}`:'Noch nicht abgeglichen';
+  return top+`
+    <label class="field"><span>Privates GitHub-Repo</span><input type="text" data-auto="repo" value="${esc(a.repo)}" placeholder="dein-name/stempeluhr-daten" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <div class="row2"><label class="field"><span>Issue-Nummer</span><input type="text" inputmode="numeric" data-auto="issue" value="${esc(a.issue)}"></label>
+    <label class="field"><span>Token</span><input type="password" data-auto="token" value="${esc(a.token)}" autocomplete="off" placeholder="github_pat_…"></label></div>
+    <p class="muted" id="autoStatus" style="margin:10px 0 0">${st}</p>
+    <div class="stack" style="margin-top:8px"><button class="btn" data-act="autotest">Verbindung testen</button><button class="btn" data-act="autosync">Jetzt abgleichen</button></div>
+    <details class="howto"><summary>So richtest du es ein</summary><ol>
+      <li>Auf GitHub ein <b>privates</b> Repo anlegen, z.&nbsp;B. <code>stempeluhr-daten</code>, und darin ein Issue „Stempel“ erstellen. Repo und Issue-Nummer oben eintragen.</li>
+      <li>Token erstellen: GitHub → Settings → Developer settings → Fine-grained tokens → <i>Generate new token</i>. Zugriff nur auf dieses Repo, Berechtigung <b>Issues: Read and write</b>. Token oben eintragen und „Verbindung testen“.</li>
+      <li>iPhone, App <b>Kurzbefehle</b> → Automation → <b>+</b> → <b>Ankommen</b> → deinen Arbeitsort wählen → <b>Sofort ausführen</b>. Alternativ <b>Fokus</b> → Arbeiten → „Bei Aktivierung“.</li>
+      <li>Aktion <b>„Inhalte von URL abrufen“</b> hinzufügen, URL:<div class="copy"><code id="autoUrl">${esc(url)}</code><button class="btn" data-act="copy:url">Kopieren</button></div></li>
+      <li>In der Aktion auf „Mehr anzeigen“: Methode <b>POST</b>. Header <code>Authorization</code> mit dem Wert<div class="copy"><code>Bearer ${a.token?'github_pat_…':'(Token)'}</code><button class="btn" data-act="copy:auth">Kopieren</button></div>und Header <code>Accept</code> mit <code>application/vnd.github+json</code>. Body: <b>JSON</b> mit dem Feld <code>body</code> (Text) = <code>ein</code>.</li>
+      <li>Zweite Automation <b>Verlassen</b> (bzw. Fokus „Bei Deaktivierung“) genauso, nur mit <code>aus</code>.</li>
+      <li>Fertig. Die App übernimmt die Stempel beim nächsten Öffnen – mit der Uhrzeit, zu der der Kurzbefehl lief. Bist du kürzer als 15 min weg, zählt die Lücke als Pause in derselben Session.</li>
+    </ol></details>`}
+
 function renderOpts(){const s=S.settings,offs=Object.keys(S.off).sort().reverse();
   $('#v-einstellungen').innerHTML=`<section class="pad">
     <h2>Arbeitszeit</h2>
     <div class="card">
       <label class="field"><span>Sollstunden pro Woche</span><input type="text" inputmode="decimal" enterkeyhint="done" data-set="weekly" value="${String(s.weekly).replace('.',',')}"></label>
       <div class="field"><span>Arbeitstage</span><div class="days">${WD.map((d,i)=>`<button class="${s.days[i]?'on':''}" data-act="day:${i}" aria-pressed="${!!s.days[i]}">${d}</button>`).join('')}</div></div>
-      <p class="muted" style="margin:10px 0 0">Tagessoll: ${fHM(dailyMs())} h</p>
+      <p class="muted" id="dailyLbl" style="margin:10px 0 0">Tagessoll: ${fHM(dailyMs())} h</p>
     </div>
     <h2>Masterarbeit</h2>
     <div class="card"><div class="row2">
@@ -679,6 +828,8 @@ function renderOpts(){const s=S.settings,offs=Object.keys(S.off).sort().reverse(
       <button class="btn wide" data-act="offadd">+ Freien Tag eintragen</button>
       ${offs.length?`<div style="margin-top:12px">${offs.map(k=>`<div class="offrow"><span>${fDate(k,{weekday:'short',day:'numeric',month:'short',year:'numeric'})} · ${esc(S.off[k])}</span><button class="x" data-act="offdel:${k}" aria-label="Entfernen">×</button></div>`).join('')}</div>`:''}
     </div>
+    <h2>Automatisch stempeln</h2>
+    <div class="card">${autoHtml()}</div>
     <h2>Hinweise</h2>
     <div class="card"><label class="sw"><span>Pausen-Hinweise<small>nach Arbeitszeitgesetz: 30 min ab 6 h, 45 min ab 9 h</small></span><input type="checkbox" data-set="arbzg"${s.arbzg?' checked':''}></label></div>
     <h2>Daten</h2>
@@ -694,16 +845,31 @@ function renderOpts(){const s=S.settings,offs=Object.keys(S.off).sort().reverse(
     <p class="muted" style="text-align:center;margin-top:22px">Stempeluhr ${VERSION} · ${pl(S.entries.length,'Eintrag','Einträge')} · ${standalone()?'als App installiert':'im Browser geöffnet'}</p>
   </section>`}
 
-function render(){const v=view();for(const x in VIEWS)$('#v-'+x).hidden=x!==v;
+let rendering=false;
+function render(){if(rendering)return;rendering=true;try{renderNow()}finally{rendering=false}}
+function renderNow(){const v=view();for(const x in VIEWS)$('#v-'+x).hidden=x!==v;
   for(const t of $$('.tab')){const on=t.dataset.v===v;t.classList.toggle('on',on);on?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')}
   $('#title').textContent=VIEWS[v];$('#hdate').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
   ({stempeln:renderHome,verlauf:renderHist,auswertung:renderStats,einstellungen:renderOpts})[v]()}
 
 /* ---------- Events ---------- */
 document.addEventListener('touchstart',()=>{},{passive:true}); /* iOS: :active-Zustände aktivieren */
-document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-act]');if(!el||el.disabled)return;const [a,arg]=el.dataset.act.split(':');
+document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-act]');if(!el||el.disabled)return;const [a,arg,arg2]=el.dataset.act.split(':');
   switch(a){
     case'stamp':stamp();break;
+    case'quick':openQuick(arg,arg2);break;
+    case'qdur':qDur=+arg;if(qMode==='start')$('#q-time').value=hm(Date.now()-qDur*M);updQuick();break;
+    case'qdel':delBreak(+arg);break;
+    case'qclose':closeSheet($('#dlgQuick'));break;
+    case'bshift':shiftBreak(+arg);break;
+    case'addpause':addPauseLast(+arg);break;
+    case'jend':journalEnd(+arg);break;
+    case'jpause':journalPause(+arg);break;
+    case'fpause':$('#f-pause').value=arg;$$('#fPauseChips .chip').forEach(c=>c.classList.toggle('on',c===el));break;
+    case'autotest':testAuto();break;
+    case'autosync':syncAuto(true);break;
+    case'copy':copyText(arg==='url'?`${ghUrl(S.auto)}/comments`:`Bearer ${S.auto.token}`);break;
+    case'goopts':location.hash='einstellungen';break;
     case'pause':togglePause();break;
     case'tag':setTag(arg);break;
     case'place':setPlace(arg);break;
@@ -733,13 +899,22 @@ document.addEventListener('input',ev=>{if(ev.target.id==='liveNote'){const e=run
 document.addEventListener('change',ev=>{const t=ev.target;
   if(t.dataset.set){const k=t.dataset.set;let v=t.type==='checkbox'?t.checked:t.value;
     if(k==='weekly'){v=parseFloat(String(v).replace(',','.'));if(!(v>=0&&v<=80)){toast('Bitte 0 bis 80 Stunden angeben');render();return}}
-    S.settings[k]=v;save();render();toast('Gespeichert')}
+    S.settings[k]=v;save();if(k==='weekly'){const d=$('#dailyLbl');if(d)d.textContent=`Tagessoll: ${fHM(dailyMs())} h`}toast('Gespeichert')}
+  if(t.dataset.auto){const a=S.auto,k=t.dataset.auto;
+    if(k==='on'){a.on=t.checked;a.err=''}
+    else if(k==='repo'){a.repo=t.value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/+$/g,'');t.value=a.repo}
+    else if(k==='issue'){a.issue=Math.max(1,parseInt(t.value,10)||1);t.value=a.issue}
+    else if(k==='token')a.token=t.value.trim();
+    if(k!=='on'){a.since='';a.seen=[];a.err=''}
+    save();if(k==='on')render();else{const u=$('#autoUrl');if(u)u.textContent=a.repo?`${ghUrl(a)}/comments`:'(erst Repo eintragen)'}
+    if(a.on&&a.repo&&a.token)syncAuto(true);return}
   if(t.dataset.tagname){const tg=S.tags.find(x=>x.id===t.dataset.tagname);if(tg&&t.value.trim()){tg.name=t.value.trim();save()}}});
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseToast()}else{render();resumeToast()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseToast()}else{render();resumeToast();syncAuto()}});
+setInterval(()=>{if(!document.hidden)syncAuto()},120000);
 setInterval(live,1000);
 setInterval(()=>{if(view()==='stempeln'&&!document.hidden)renderHome()},30000);
-render();
+render();syncAuto();
 let swReg=null;
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{swReg=r}).catch(()=>{});
